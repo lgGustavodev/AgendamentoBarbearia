@@ -1,0 +1,1 @@
+{"status":409,"erro":"Conflict","mensagem":"Este horário acabou de ser ocupado. Escolha outro.","timestamp":"2026-12-06T00:31:26.4068245"}

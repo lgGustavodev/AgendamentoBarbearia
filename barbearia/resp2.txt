@@ -1,0 +1,1 @@
+{"id":11,"nomeBarbeiro":"Rafael","nomeCliente":"Novo 2","telefoneCliente":"85999980020","dataHora":"2026-12-15T09:20:00","status":"AGENDADO","origem":"ONLINE"}
