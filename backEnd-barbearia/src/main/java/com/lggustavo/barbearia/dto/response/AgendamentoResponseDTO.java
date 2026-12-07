@@ -8,6 +8,7 @@ import java.time.LocalDateTime;
 
 public record AgendamentoResponseDTO(
         Long id,
+        Long barbeiroId,
         String nomeBarbeiro,
         String nomeCliente,
         String telefoneCliente,

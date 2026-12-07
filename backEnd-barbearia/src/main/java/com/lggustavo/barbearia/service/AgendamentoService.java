@@ -147,29 +147,17 @@ public class AgendamentoService {
 
     private List<LocalTime> gerarGradeDeHorarios() {
         List<LocalTime> grade = new ArrayList<>();
+        adicionarPeriodo(grade, ABERTURA, INICIO_ALMOCO);
+        adicionarPeriodo(grade, FIM_ALMOCO, FECHAMENTO);
+        return grade;
+    }
 
-        LocalTime atual = ABERTURA;
-
-        while (!atual.plusMinutes(DURACAO_MINUTOS).isAfter(FECHAMENTO)) {
-
-            LocalTime termino = atual.plusMinutes(DURACAO_MINUTOS);
-
-            boolean horarioNoAlmoco =
-                    !atual.isBefore(INICIO_ALMOCO) &&
-                            atual.isBefore(FIM_ALMOCO);
-
-            boolean conflitaComAlmoco =
-                    atual.isBefore(FIM_ALMOCO) &&
-                            termino.isAfter(INICIO_ALMOCO);
-
-            if (!conflitaComAlmoco && !horarioNoAlmoco) {
-                grade.add(atual);
-            }
-
+    private void adicionarPeriodo(List<LocalTime> grade, LocalTime inicio, LocalTime fim) {
+        LocalTime atual = inicio;
+        while (!atual.plusMinutes(DURACAO_MINUTOS).isAfter(fim)) {
+            grade.add(atual);
             atual = atual.plusMinutes(DURACAO_MINUTOS);
         }
-
-        return grade;
     }
 
     private void validarGrade(LocalDateTime dataHora) {

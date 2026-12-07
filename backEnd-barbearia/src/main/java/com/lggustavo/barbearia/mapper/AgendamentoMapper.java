@@ -25,6 +25,7 @@ public class AgendamentoMapper {
     public AgendamentoResponseDTO toResponse(Agendamento agendamento) {
         return new AgendamentoResponseDTO(
                 agendamento.getId(),
+                agendamento.getBarbeiro().getId(),
                 agendamento.getBarbeiro().getNome(),
                 agendamento.getCliente().getNome(),
                 agendamento.getCliente().getTelefone(),
