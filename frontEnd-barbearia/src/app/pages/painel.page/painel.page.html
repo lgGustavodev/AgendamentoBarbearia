@@ -1,0 +1,176 @@
+<header class="topo">
+  <h1>{{ barbearia.nome }}</h1>
+  <p>Painel do atendente</p>
+  <a class="link-voltar" routerLink="/">← Ver tela do cliente</a>
+</header>
+
+<main class="conteudo painel">
+    <div class="mensagens">
+        @if (erro(); as mensagem) {
+            <div class="alerta" role="alert">{{ mensagem }}</div>
+        }
+        @if (sucesso(); as mensagem) {
+            <div class="sucesso" role="status">{{ mensagem }}</div>
+        }
+    </div>
+    <div class="mensagens">
+        @if (erro(); as mensagem) {
+            <div class="alerta" role="alert">{{ mensagem }}</div>
+        }
+        @if (sucesso(); as mensagem) {
+            <div class="sucesso" role="status">{{ mensagem }}</div>
+        }
+    </div>
+
+  <section class="cartao">
+    <label class="campo sem-margem">
+      <span>Dia</span>
+      <input type="date" [value]="data()" [max]="limite" (change)="aoMudarData($event)" />
+    </label>
+  </section>
+
+  <section class="cartao">
+    <h2><span class="passo">1</span> Novo atendimento (cliente no balcão)</h2>
+
+    <div class="barbeiros">
+      @for (b of barbeiros(); track b.id) {
+        <button
+          type="button"
+          class="barbeiro"
+          [class.ativo]="barbeiroSelecionado()?.id === b.id"
+          (click)="selecionarBarbeiro(b)"
+        >
+          <span class="avatar">{{ b.nome.charAt(0) }}</span>
+          <span>{{ b.nome }}</span>
+        </button>
+      } @empty {
+        <p class="aviso">Nenhum barbeiro cadastrado.</p>
+      }
+    </div>
+
+    @if (barbeiroSelecionado()) {
+      @if (buscandoHorarios()) {
+        <p class="aviso">Buscando horários...</p>
+      } @else if (horariosBuscados()) {
+        <div class="horarios">
+          @for (h of horarios(); track h) {
+            <button
+              type="button"
+              class="horario"
+              [class.ativo]="horarioSelecionado() === h"
+              (click)="horarioSelecionado.set(h)"
+            >
+              {{ formatarHora(h) }}
+            </button>
+          } @empty {
+            <p class="aviso">
+              Nenhum horário livre neste dia para {{ barbeiroSelecionado()?.nome }}.
+            </p>
+          }
+        </div>
+      }
+    }
+
+    @if (horarioSelecionado(); as horario) {
+      <form class="formulario" [formGroup]="form" (ngSubmit)="registrar()">
+        <label class="campo">
+          <span>Nome do cliente</span>
+          <input type="text" formControlName="nomeCliente" maxlength="100" placeholder="Nome" />
+          @if (form.controls.nomeCliente.touched && form.controls.nomeCliente.invalid) {
+            <small class="erro-campo">Informe o nome do cliente.</small>
+          }
+        </label>
+
+        <label class="campo">
+          <span>Telefone com DDD (opcional)</span>
+          <input
+            type="tel"
+            formControlName="telefoneCliente"
+            inputmode="numeric"
+            maxlength="11"
+            placeholder="85999990000"
+            (input)="somenteNumeros($event)"
+          />
+          @if (form.controls.telefoneCliente.invalid) {
+            <small class="erro-campo">Digite 10 ou 11 números, ou deixe em branco.</small>
+          }
+        </label>
+
+        <p class="resumo">
+          {{ barbeiroSelecionado()?.nome }} · {{ formatarDataBr(data()) }} às {{ formatarHora(horario) }}
+        </p>
+
+        <button type="submit" class="botao" [disabled]="enviando()">
+          {{ enviando() ? 'Registrando...' : 'Registrar atendimento' }}
+        </button>
+      </form>
+    }
+  </section>
+
+  <section class="cartao">
+    <h2>Agenda de {{ formatarDataBr(data()) }}</h2>
+
+    @if (buscandoAgenda()) {
+      <p class="aviso">Buscando agenda...</p>
+    } @else if (agendaBuscada()) {
+      <ul class="agenda">
+        @for (a of agenda(); track a.id) {
+          <li class="item">
+            <span class="hora">{{ formatarHora(a.dataHora.slice(11)) }}</span>
+            <div class="info">
+              <strong>{{ a.nomeCliente }}</strong>
+              <span>{{ a.nomeBarbeiro }} · {{ formatarTelefone(a.telefoneCliente) }}</span>
+            </div>
+            <span class="selo-origem" [class.balcao]="a.origem === 'BALCAO'">
+              {{ a.origem === 'BALCAO' ? 'Balcão' : 'Site' }}
+            </span>
+            <button type="button" class="botao-cancelar" (click)="abrirCancelamento(a)">Cancelar</button>
+          </li>
+        } @empty {
+          <p class="aviso">Nenhum agendamento para este dia.</p>
+        }
+      </ul>
+    }
+  </section>
+</main>
+<dialog
+  #dialogoCancelamento
+  class="modal"
+  aria-labelledby="titulo-cancelamento"
+  (close)="aoFecharDialogo()"
+  (cancel)="aoCancelarDialogo($event)"
+  (click)="aoClicarNoDialogo($event)"
+>
+  @if (agendamentoParaCancelar(); as a) {
+    <div class="modal-conteudo">
+      <div class="modal-icone">!</div>
+      <h2 id="titulo-cancelamento">Cancelar este agendamento?</h2>
+
+      <dl class="detalhes">
+        <dt>Cliente</dt>
+        <dd>{{ a.nomeCliente }}</dd>
+        <dt>Telefone</dt>
+        <dd>{{ formatarTelefone(a.telefoneCliente) }}</dd>
+        <dt>Barbeiro</dt>
+        <dd>{{ a.nomeBarbeiro }}</dd>
+        <dt>Data</dt>
+        <dd>{{ formatarDataBr(a.dataHora.slice(0, 10)) }}</dd>
+        <dt>Horário</dt>
+        <dd>{{ formatarHora(a.dataHora.slice(11)) }}</dd>
+        <dt>Origem</dt>
+        <dd>{{ a.origem === 'BALCAO' ? 'Balcão' : 'Site' }}</dd>
+      </dl>
+
+      <p class="aviso">O horário ficará disponível para novos agendamentos.</p>
+
+      <div class="modal-acoes">
+        <button type="button" class="botao-secundario" [disabled]="cancelando()" (click)="fecharCancelamento()">
+          Manter agendamento
+        </button>
+        <button type="button" class="botao-perigo" [disabled]="cancelando()" (click)="confirmarCancelamento()">
+          {{ cancelando() ? 'Cancelando...' : 'Sim, cancelar' }}
+        </button>
+      </div>
+    </div>
+  }
+</dialog>

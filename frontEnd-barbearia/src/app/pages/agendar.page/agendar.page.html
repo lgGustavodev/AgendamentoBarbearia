@@ -1,0 +1,119 @@
+<header class="topo">
+  <h1>{{ barbearia.nome }}</h1>
+  <p>{{ barbearia.slogan }}</p>
+</header>
+
+<main class="conteudo">
+  @if (erro(); as mensagem) {
+    <div class="alerta" role="alert">{{ mensagem }}</div>
+  }
+
+  @if (confirmacao(); as c) {
+    <section class="cartao confirmacao">
+      <div class="selo">✓</div>
+      <h2>Agendamento confirmado!</h2>
+      <dl>
+        <dt>Barbeiro</dt>
+        <dd>{{ c.nomeBarbeiro }}</dd>
+        <dt>Data</dt>
+        <dd>{{ formatarData(c.dataHora) }}</dd>
+        <dt>Horário</dt>
+        <dd>{{ formatarHora(c.dataHora.slice(11)) }}</dd>
+        <dt>Cliente</dt>
+        <dd>{{ c.nomeCliente }}</dd>
+      </dl>
+      <button type="button" class="botao" (click)="novoAgendamento()">Fazer outro agendamento</button>
+    </section>
+  } @else {
+    <section class="cartao">
+      <h2><span class="passo">1</span> Escolha o barbeiro</h2>
+      <div class="barbeiros">
+        @for (b of barbeiros(); track b.id) {
+          <button
+            type="button"
+            class="barbeiro"
+            [class.ativo]="barbeiroSelecionado()?.id === b.id"
+            (click)="selecionarBarbeiro(b)"
+          >
+            <span class="avatar">{{ b.nome.charAt(0) }}</span>
+            <span>{{ b.nome }}</span>
+          </button>
+        } @empty {
+          <p class="aviso">Nenhum barbeiro disponível no momento.</p>
+        }
+      </div>
+    </section>
+
+    @if (barbeiroSelecionado()) {
+      <section class="cartao">
+        <h2><span class="passo">2</span> Escolha o dia e o horário</h2>
+
+        <label class="campo">
+          <span>Data</span>
+          <input type="date" [value]="data()" [min]="hoje" [max]="limite" (change)="aoMudarData($event)" />
+        </label>
+
+        @if (carregandoHorarios()) {
+            <p class="aviso">Buscando horários...</p>
+}        @else if (horariosBuscados()) {
+        <div class="horarios">
+            @for (h of horarios(); track h) {
+        <button
+            type="button"
+            class="horario"
+            [class.ativo]="horarioSelecionado() === h"
+            (click)="horarioSelecionado.set(h)"
+        >
+        {{ formatarHora(h) }}
+      </button>
+        } @empty {
+      <p class="aviso">
+        Nenhum horário livre neste dia para {{ barbeiroSelecionado()?.nome }}. Tente outra data.
+      </p>
+    }
+  </div>
+}
+      </section>
+    }
+
+    @if (horarioSelecionado(); as horario) {
+      <section class="cartao">
+        <h2><span class="passo">3</span> Seus dados</h2>
+
+        <form [formGroup]="form" (ngSubmit)="confirmar()">
+          <label class="campo">
+            <span>Nome</span>
+            <input type="text" formControlName="nomeCliente" maxlength="100" autocomplete="name" placeholder="Seu nome" />
+            @if (form.controls.nomeCliente.touched && form.controls.nomeCliente.invalid) {
+              <small class="erro-campo">Informe seu nome.</small>
+            }
+          </label>
+
+          <label class="campo">
+            <span>Telefone (com DDD)</span>
+            <input
+              type="tel"
+              formControlName="telefoneCliente"
+              inputmode="numeric"
+              maxlength="11"
+              autocomplete="tel"
+              placeholder="85999990000"
+              (input)="somenteNumeros($event)"
+            />
+            @if (form.controls.telefoneCliente.touched && form.controls.telefoneCliente.invalid) {
+              <small class="erro-campo">Digite 10 ou 11 números, com DDD.</small>
+            }
+          </label>
+
+          <p class="resumo">
+            {{ barbeiroSelecionado()?.nome }} · {{ formatarDataBr(data()) }} às {{ formatarHora(horario) }}
+          </p>
+
+          <button type="submit" class="botao" [disabled]="enviando()">
+            {{ enviando() ? 'Agendando...' : 'Confirmar agendamento' }}
+          </button>
+        </form>
+      </section>
+    }
+  }
+</main>
