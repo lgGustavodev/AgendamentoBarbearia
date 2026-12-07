@@ -3,6 +3,7 @@ package com.lggustavo.barbearia.service;
 import com.lggustavo.barbearia.dto.request.AgendamentoBalcaoRequestDTO;
 import com.lggustavo.barbearia.dto.request.AgendamentoRequestDTO;
 import com.lggustavo.barbearia.dto.response.AgendamentoResponseDTO;
+import com.lggustavo.barbearia.dto.response.GradeResponseDTO;
 import com.lggustavo.barbearia.exception.AgendamentoJaCanceladoException;
 import com.lggustavo.barbearia.exception.HorarioIndisponivelException;
 import com.lggustavo.barbearia.exception.RecursoNaoEncontradoException;
@@ -62,6 +63,10 @@ public class AgendamentoService {
         return calcularHorariosLivres(barbeiroId, data, OrigemAgendamento.BALCAO);
     }
 
+    public GradeResponseDTO grade() {
+        return new GradeResponseDTO(gerarGradeDeHorarios(), DURACAO_MINUTOS);
+    }
+
     public List<AgendamentoResponseDTO> listarPorData(LocalDate data) {
         return agendamentoRepository
                 .findByDataHoraBetweenAndStatusOrderByDataHora(
@@ -97,6 +102,31 @@ public class AgendamentoService {
 
         agendamento.setStatus(StatusAgendamento.CANCELADO);
         return agendamentoMapper.toResponse(agendamento);
+    }
+
+    @Transactional
+    public AgendamentoResponseDTO remarcar(Long id, LocalDateTime novaDataHora) {
+        Agendamento agendamento = agendamentoRepository.findById(id)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Agendamento não encontrado com id " + id));
+
+        if (agendamento.getStatus() == StatusAgendamento.CANCELADO) {
+            throw new AgendamentoJaCanceladoException(
+                    "Este agendamento está cancelado e não pode ser remarcado.");
+        }
+        if (agendamento.getDataHora().equals(novaDataHora)) {
+            throw new HorarioIndisponivelException("O agendamento já está neste horário.");
+        }
+
+        validarGrade(novaDataHora);
+        validarMomento(novaDataHora, OrigemAgendamento.BALCAO);
+        validarAntecedencia(novaDataHora);
+
+        agendamentoRepository
+                .findByBarbeiroIdAndDataHora(agendamento.getBarbeiro().getId(), novaDataHora)
+                .ifPresent(this::liberarDestino);
+
+        agendamento.setDataHora(novaDataHora);
+        return agendamentoMapper.toResponse(agendamentoRepository.saveAndFlush(agendamento));
     }
 
     // ---------- Núcleo compartilhado ----------
@@ -212,5 +242,13 @@ public class AgendamentoService {
             throw new HorarioIndisponivelException(
                     "Só é possível agendar com até " + MAX_DIAS_ANTECEDENCIA + " dias de antecedência.");
         }
+    }
+
+    private void liberarDestino(Agendamento destino) {
+        if (destino.getStatus() == StatusAgendamento.AGENDADO) {
+            throw new HorarioIndisponivelException("O horário de destino já está ocupado.");
+        }
+        agendamentoRepository.delete(destino);
+        agendamentoRepository.flush();
     }
 }

@@ -2,7 +2,9 @@ package com.lggustavo.barbearia.controller;
 
 
 import com.lggustavo.barbearia.dto.request.AgendamentoBalcaoRequestDTO;
+import com.lggustavo.barbearia.dto.request.RemarcarAgendamentoRequestDTO;
 import com.lggustavo.barbearia.dto.response.AgendamentoResponseDTO;
+import com.lggustavo.barbearia.dto.response.GradeResponseDTO;
 import com.lggustavo.barbearia.service.AgendamentoService;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -53,5 +55,17 @@ public class AdminAgendamentoController {
     @PatchMapping("/{id}/cancelar")
     public ResponseEntity<AgendamentoResponseDTO> cancelar(@PathVariable Long id) {
         return ResponseEntity.ok(agendamentoService.cancelar(id));
+    }
+
+    @GetMapping("/grade")
+    public ResponseEntity<GradeResponseDTO> grade() {
+        return ResponseEntity.ok(agendamentoService.grade());
+    }
+
+    @PatchMapping("/{id}/remarcar")
+    public ResponseEntity<AgendamentoResponseDTO> remarcar(
+            @PathVariable Long id,
+            @Valid @RequestBody RemarcarAgendamentoRequestDTO request) {
+        return ResponseEntity.ok(agendamentoService.remarcar(id, request.novaDataHora()));
     }
 }
