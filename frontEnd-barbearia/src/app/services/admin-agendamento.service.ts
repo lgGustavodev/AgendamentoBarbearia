@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_URL } from '../config/api.config';
 import { Agendamento, NovoAgendamento } from '../models/agendamento.model';
+import { Grade } from '../models/grade.model';
 
 @Injectable({ providedIn: 'root' })
 export class AdminAgendamentoService {
@@ -24,5 +25,13 @@ export class AdminAgendamentoService {
 
   cancelar(id: number): Observable<Agendamento> {
     return this.http.patch<Agendamento>(`${this.base}/${id}/cancelar`, {});
+  }
+
+  grade(): Observable<Grade> {
+    return this.http.get<Grade>(`${this.base}/grade`);
+  }
+
+  remarcar(id: number, novaDataHora: string): Observable<Agendamento> {
+    return this.http.patch<Agendamento>(`${this.base}/${id}/remarcar`, { novaDataHora });
   }
 }

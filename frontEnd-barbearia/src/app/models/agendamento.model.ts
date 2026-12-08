@@ -3,6 +3,7 @@ export type OrigemAgendamento = 'ONLINE' | 'BALCAO';
 
 export interface Agendamento {
   id: number;
+  barbeiroId: number;       
   nomeBarbeiro: string;
   nomeCliente: string;
   telefoneCliente: string | null;

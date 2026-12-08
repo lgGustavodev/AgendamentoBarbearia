@@ -4,23 +4,15 @@
   <a class="link-voltar" routerLink="/">← Ver tela do cliente</a>
 </header>
 
-<main class="conteudo painel">
-    <div class="mensagens">
-        @if (erro(); as mensagem) {
-            <div class="alerta" role="alert">{{ mensagem }}</div>
-        }
-        @if (sucesso(); as mensagem) {
-            <div class="sucesso" role="status">{{ mensagem }}</div>
-        }
-    </div>
-    <div class="mensagens">
-        @if (erro(); as mensagem) {
-            <div class="alerta" role="alert">{{ mensagem }}</div>
-        }
-        @if (sucesso(); as mensagem) {
-            <div class="sucesso" role="status">{{ mensagem }}</div>
-        }
-    </div>
+<main class="conteudo painel" [class.largo]="modo() === 'horarios'">
+  <div class="mensagens">
+    @if (erro(); as mensagem) {
+      <div class="alerta" role="alert">{{ mensagem }}</div>
+    }
+    @if (sucesso(); as mensagem) {
+      <div class="sucesso" role="status">{{ mensagem }}</div>
+    }
+  </div>
 
   <section class="cartao">
     <label class="campo sem-margem">
@@ -106,15 +98,67 @@
       </form>
     }
   </section>
+      <section class="cartao">
+  <h2>Agenda de {{ formatarDataBr(data()) }}</h2>
 
-  <section class="cartao">
-    <h2>Agenda de {{ formatarDataBr(data()) }}</h2>
+  <div class="controles">
+    <div class="grupo">
+      <span class="rotulo">Exibir</span>
+      <div class="horarios sem-topo">
+        <button
+          type="button"
+          class="horario"
+          [class.ativo]="modo() === 'agendamentos'"
+          (click)="mudarModo('agendamentos')"
+        >
+          Agendamentos ({{ agendaFiltrada().length }})
+        </button>
+        <button
+          type="button"
+          class="horario"
+          [class.ativo]="modo() === 'horarios'"
+          (click)="mudarModo('horarios')"
+        >
+          Todos os horários
+        </button>
+      </div>
+    </div>
 
-    @if (buscandoAgenda()) {
-      <p class="aviso">Buscando agenda...</p>
-    } @else if (agendaBuscada()) {
+    <div class="grupo">
+      <span class="rotulo">Barbeiro</span>
+      <div class="horarios sem-topo">
+        <button
+          type="button"
+          class="horario"
+          [class.ativo]="filtroBarbeiroId() === null"
+          (click)="filtrarAgenda(null)"
+        >
+          Todos
+        </button>
+        @for (b of barbeiros(); track b.id) {
+          <button
+            type="button"
+            class="horario"
+            [class.ativo]="filtroBarbeiroId() === b.id"
+            (click)="filtrarAgenda(b.id)"
+          >
+            {{ b.nome }}
+          </button>
+        }
+      </div>
+    </div>
+  </div>
+
+  @if (ultimaAtualizacao(); as hora) {
+    <p class="atualizado">Atualizado às {{ hora }} · automático a cada {{ segundosAtualizacao }} s</p>
+  }
+
+  @if (buscandoAgenda()) {
+    <p class="aviso">Buscando agenda...</p>
+  } @else if (agendaBuscada()) {
+    @if (modo() === 'agendamentos') {
       <ul class="agenda">
-        @for (a of agenda(); track a.id) {
+        @for (a of agendaFiltrada(); track a.id) {
           <li class="item">
             <span class="hora">{{ formatarHora(a.dataHora.slice(11)) }}</span>
             <div class="info">
@@ -127,12 +171,24 @@
             <button type="button" class="botao-cancelar" (click)="abrirCancelamento(a)">Cancelar</button>
           </li>
         } @empty {
-          <p class="aviso">Nenhum agendamento para este dia.</p>
+          <p class="aviso">Nenhum agendamento para este filtro neste dia.</p>
         }
       </ul>
+    } @else {
+      <app-agenda-grade
+        [grade]="grade()"
+        [agenda]="agenda()"
+        [barbeiros]="barbeirosVisiveis()"
+        [data]="data()"
+        (cancelamentoSolicitado)="abrirCancelamento($event)"
+        (remarcacaoSolicitada)="aoSolicitarRemarcacao($event)"
+      />
     }
-  </section>
+  }
+</section>
+  
 </main>
+
 <dialog
   #dialogoCancelamento
   class="modal"
@@ -151,7 +207,7 @@
         <dd>{{ a.nomeCliente }}</dd>
         <dt>Telefone</dt>
         <dd>{{ formatarTelefone(a.telefoneCliente) }}</dd>
-        <dt>Barbeiro</dt>
+        <dt>Barbeiro</dt>ng
         <dd>{{ a.nomeBarbeiro }}</dd>
         <dt>Data</dt>
         <dd>{{ formatarDataBr(a.dataHora.slice(0, 10)) }}</dd>
@@ -169,6 +225,58 @@
         </button>
         <button type="button" class="botao-perigo" [disabled]="cancelando()" (click)="confirmarCancelamento()">
           {{ cancelando() ? 'Cancelando...' : 'Sim, cancelar' }}
+        </button>
+      </div>
+    </div>
+  }
+</dialog>
+<dialog
+  #dialogoRemarcacao
+  class="modal"
+  aria-labelledby="titulo-remarcacao"
+  (close)="aoFecharDialogoRemarcacao()"
+  (cancel)="aoCancelarDialogoRemarcacao($event)"
+  (click)="aoClicarNoDialogoRemarcacao($event)"
+>
+  @if (remarcacaoPendente(); as r) {
+    <div class="modal-conteudo">
+      <div class="modal-icone destaque">⇅</div>
+      <h2 id="titulo-remarcacao">Remarcar agendamento?</h2>
+
+      <dl class="detalhes">
+        <dt>Cliente</dt>
+        <dd>{{ r.agendamento.nomeCliente }}</dd>
+        <dt>Barbeiro</dt>
+        <dd>{{ r.agendamento.nomeBarbeiro }}</dd>
+        <dt>Data</dt>
+        <dd>{{ formatarDataBr(data()) }}</dd>
+      </dl>
+
+      <div class="de-para">
+        <div>
+          <span class="rotulo">De</span>
+          <strong>{{ r.horaOrigem }}</strong>
+        </div>
+        <span class="seta">→</span>
+        <div>
+          <span class="rotulo">Para</span>
+          <strong>{{ r.horaDestino }}</strong>
+        </div>
+      </div>
+
+      @if (r.agendamento.telefoneCliente) {
+        <p class="aviso">
+          Avise o cliente: {{ formatarTelefone(r.agendamento.telefoneCliente) }}.
+          (O aviso automático por WhatsApp virá numa próxima etapa.)
+        </p>
+      }
+
+      <div class="modal-acoes">
+        <button type="button" class="botao-secundario" [disabled]="remarcando()" (click)="fecharRemarcacao()">
+          Manter como está
+        </button>
+        <button type="button" class="botao" [disabled]="remarcando()" (click)="confirmarRemarcacao()">
+          {{ remarcando() ? 'Remarcando...' : 'Sim, remarcar' }}
         </button>
       </div>
     </div>

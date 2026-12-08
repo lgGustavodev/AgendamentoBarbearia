@@ -1,17 +1,43 @@
-import { Component, ElementRef, OnInit, ViewChild, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  HostListener,
+  OnInit,
+  ViewChild,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { interval } from 'rxjs';
 import { BARBEARIA } from '../../config/barbearia.config';
 import { Agendamento } from '../../models/agendamento.model';
 import { Barbeiro } from '../../models/barbeiro.model';
+import { Grade } from '../../models/grade.model';
 import { AdminAgendamentoService } from '../../services/admin-agendamento.service';
 import { BarbeiroService } from '../../services/barbeiro.service';
 import { formatarDataBr, hojeIso, somarDias } from '../../utils/data';
+import { paraMinutos } from '../../utils/hora';
 import { mensagemErro } from '../../utils/mensagem-erro';
 import { formatarTelefone } from '../../utils/telefone';
+import { AgendaGrade, RemarcacaoSolicitada } from '../../components/agenda-grade/agenda-grade';
+
+const INTERVALO_SEGUNDOS = 15;
+
+type ModoExibicao = 'agendamentos' | 'horarios';
+
+interface RemarcacaoPendente {
+  agendamento: Agendamento;
+  novaDataHora: string;
+  horaOrigem: string;
+  horaDestino: string;
+}
 
 @Component({
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, AgendaGrade],
   selector: 'app-painel',
   styleUrl: './painel.page.scss',
   templateUrl: './painel.page.html',
@@ -20,11 +46,18 @@ export class PainelPage implements OnInit {
   private readonly barbeiroService = inject(BarbeiroService);
   private readonly adminService = inject(AdminAgendamentoService);
   private readonly fb = inject(FormBuilder);
+  private readonly destroyRef = inject(DestroyRef);
 
-  @ViewChild('dialogoCancelamento') private dialogo?: ElementRef<HTMLDialogElement>;
+  @ViewChild('dialogoCancelamento')private dialogo?: ElementRef<HTMLDialogElement>;
+
+  @ViewChild('dialogoRemarcacao')private dialogoRemarcacao?: ElementRef<HTMLDialogElement>;
+
+  readonly remarcacaoPendente = signal<RemarcacaoPendente | null>(null);
+  readonly remarcando = signal(false);
 
   readonly barbearia = BARBEARIA;
   readonly limite = somarDias(15);
+  readonly segundosAtualizacao = INTERVALO_SEGUNDOS;
   readonly formatarDataBr = formatarDataBr;
   readonly formatarTelefone = formatarTelefone;
 
@@ -40,6 +73,23 @@ export class PainelPage implements OnInit {
   readonly agenda = signal<Agendamento[]>([]);
   readonly agendaBuscada = signal(false);
   readonly buscandoAgenda = signal(false);
+  readonly filtroBarbeiroId = signal<number | null>(null);
+  readonly ultimaAtualizacao = signal<string | null>(null);
+
+  readonly modo = signal<ModoExibicao>('agendamentos');
+  readonly grade = signal<Grade | null>(null);
+
+  readonly agendaFiltrada = computed(() => {
+    const barbeiroId = this.filtroBarbeiroId();
+    const lista = this.agenda();
+    return barbeiroId === null ? lista : lista.filter((a) => a.barbeiroId === barbeiroId);
+  });
+
+  readonly barbeirosVisiveis = computed(() => {
+    const barbeiroId = this.filtroBarbeiroId();
+    const todos = this.barbeiros();
+    return barbeiroId === null ? todos : todos.filter((b) => b.id === barbeiroId);
+  });
 
   readonly agendamentoParaCancelar = signal<Agendamento | null>(null);
   readonly cancelando = signal(false);
@@ -58,14 +108,33 @@ export class PainelPage implements OnInit {
       next: (lista) => this.barbeiros.set(lista),
       error: (e) => this.erro.set(mensagemErro(e)),
     });
+    this.adminService.grade().subscribe({
+      next: (grade) => this.grade.set(grade),
+      error: (e) => this.erro.set(mensagemErro(e)),
+    });
     this.carregarAgenda();
+    this.iniciarAtualizacaoAutomatica();
+  }
+
+  @HostListener('document:visibilitychange')
+  aoMudarVisibilidade(): void {
+    if (!document.hidden) {
+      this.atualizarSilenciosamente();
+    }
   }
 
   selecionarBarbeiro(barbeiro: Barbeiro): void {
     this.limparMensagens();
     this.barbeiroSelecionado.set(barbeiro);
     this.carregarHorarios();
-    this.carregarAgenda();
+  }
+
+  filtrarAgenda(barbeiroId: number | null): void {
+    this.filtroBarbeiroId.set(barbeiroId);
+  }
+
+  mudarModo(modo: ModoExibicao): void {
+    this.modo.set(modo);
   }
 
   aoMudarData(evento: Event): void {
@@ -75,8 +144,7 @@ export class PainelPage implements OnInit {
     }
     this.limparMensagens();
     this.data.set(valor);
-    this.carregarAgenda();
-    this.carregarHorarios();
+    this.atualizarTela();
   }
 
   somenteNumeros(evento: Event): void {
@@ -114,14 +182,12 @@ export class PainelPage implements OnInit {
               `às ${this.formatarHora(agendamento.dataHora.slice(11))}.`,
           );
           this.form.reset();
-          this.carregarAgenda();
-          this.carregarHorarios();
+          this.atualizarTela();
         },
         error: (e) => {
           this.enviando.set(false);
           this.erro.set(mensagemErro(e));
-          this.carregarAgenda();
-          this.carregarHorarios();
+          this.atualizarTela();
         },
       });
   }
@@ -130,8 +196,15 @@ export class PainelPage implements OnInit {
 
   abrirCancelamento(agendamento: Agendamento): void {
     this.limparMensagens();
+
+    const dialogo = this.dialogo?.nativeElement;
+    if (!dialogo) {
+      console.error('[painel] <dialog #dialogoCancelamento> não encontrado no template');
+      return;
+    }
+
     this.agendamentoParaCancelar.set(agendamento);
-    this.dialogo?.nativeElement.showModal();
+    dialogo.showModal();
   }
 
   fecharCancelamento(): void {
@@ -173,22 +246,102 @@ export class PainelPage implements OnInit {
         this.mostrarSucesso(
           `Agendamento de ${agendamento.nomeCliente} às ${hora} cancelado. O horário já está disponível.`,
         );
-        this.carregarAgenda();
-        this.carregarHorarios();
+        this.atualizarTela();
       },
       error: (e) => {
         this.cancelando.set(false);
         this.dialogo?.nativeElement.close();
         this.erro.set(mensagemErro(e));
-        this.carregarAgenda();
+        this.atualizarTela();
       },
     });
   }
+
+  // ---------- Modal de remarcação ----------
+
+aoSolicitarRemarcacao(evento: RemarcacaoSolicitada): void {
+  this.limparMensagens();
+
+  const dialogo = this.dialogoRemarcacao?.nativeElement;
+  if (!dialogo) {
+    console.error('[painel] <dialog #dialogoRemarcacao> não encontrado no template');
+    return;
+  }
+
+  this.remarcacaoPendente.set({
+    agendamento: evento.agendamento,
+    novaDataHora: `${this.data()}T${evento.novoHorario}`,
+    horaOrigem: this.formatarHora(evento.agendamento.dataHora.slice(11)),
+    horaDestino: this.formatarHora(evento.novoHorario),
+  });
+  dialogo.showModal();
+}
+
+fecharRemarcacao(): void {
+  if (this.remarcando()) {
+    return;
+  }
+  this.dialogoRemarcacao?.nativeElement.close();
+}
+
+aoFecharDialogoRemarcacao(): void {
+  this.remarcacaoPendente.set(null);
+}
+
+aoCancelarDialogoRemarcacao(evento: Event): void {
+  if (this.remarcando()) {
+    evento.preventDefault();
+  }
+}
+
+aoClicarNoDialogoRemarcacao(evento: MouseEvent): void {
+  if (evento.target === evento.currentTarget) {
+    this.fecharRemarcacao();
+  }
+}
+
+confirmarRemarcacao(): void {
+  const pendente = this.remarcacaoPendente();
+  if (!pendente) {
+    return;
+  }
+
+  this.remarcando.set(true);
+
+  this.adminService.remarcar(pendente.agendamento.id, pendente.novaDataHora).subscribe({
+    next: () => {
+      this.remarcando.set(false);
+      this.dialogoRemarcacao?.nativeElement.close();
+      this.mostrarSucesso(
+        `${pendente.agendamento.nomeCliente} remarcado de ${pendente.horaOrigem} para ${pendente.horaDestino}.`,
+      );
+      this.atualizarTela();
+    },
+    error: (e) => {
+      this.remarcando.set(false);
+      this.dialogoRemarcacao?.nativeElement.close();
+      this.erro.set(mensagemErro(e));
+      this.atualizarTela();
+    },
+  });
+}
 
   // ---------- Apoio ----------
 
   formatarHora(horario: string): string {
     return horario.slice(0, 5);
+  }
+
+  emAndamento(horario: string): boolean {
+    if (this.data() !== hojeIso()) {
+      return false;
+    }
+    const agora = new Date();
+    return paraMinutos(horario) < agora.getHours() * 60 + agora.getMinutes();
+  }
+
+  temHorarioEmAndamento(): boolean {
+    return this.horarios().some((h) => this.emAndamento(h));
   }
 
   private limparMensagens(): void {
@@ -205,43 +358,92 @@ export class PainelPage implements OnInit {
     }, 6000);
   }
 
-  private carregarAgenda(): void {
-    this.buscandoAgenda.set(true);
-    this.agendaBuscada.set(false);
+  // ---------- Atualização da tela ----------
 
-    this.adminService.listarPorData(this.data()).subscribe({
+  private atualizarTela(): void {
+    this.carregarAgenda();
+    this.carregarHorarios();
+  }
+
+  private atualizarSilenciosamente(): void {
+    this.carregarAgenda(true);
+    this.carregarHorarios(true);
+  }
+
+  private iniciarAtualizacaoAutomatica(): void {
+    interval(INTERVALO_SEGUNDOS * 1000)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        if (!document.hidden && !this.enviando() && !this.cancelando()) {
+          this.atualizarSilenciosamente();
+        }
+        if (!document.hidden && !this.enviando() && !this.cancelando() && !this.remarcando()) {
+          this.atualizarSilenciosamente();
+        }
+      });
+  }
+
+  private carregarAgenda(silencioso = false): void {
+    const dataConsultada = this.data();
+
+    if (!silencioso) {
+      this.buscandoAgenda.set(true);
+      this.agendaBuscada.set(false);
+    }
+
+    this.adminService.listarPorData(dataConsultada).subscribe({
       next: (lista) => {
+        if (dataConsultada !== this.data()) {
+          return;
+        }
         this.agenda.set(lista);
         this.agendaBuscada.set(true);
         this.buscandoAgenda.set(false);
+        this.ultimaAtualizacao.set(new Date().toLocaleTimeString('pt-BR'));
       },
       error: (e) => {
-        this.erro.set(mensagemErro(e));
         this.buscandoAgenda.set(false);
+        if (!silencioso) {
+          this.erro.set(mensagemErro(e));
+        }
       },
     });
   }
 
-  private carregarHorarios(): void {
+  private carregarHorarios(silencioso = false): void {
     const barbeiro = this.barbeiroSelecionado();
     if (!barbeiro) {
       return;
     }
+    const dataConsultada = this.data();
 
-    this.horarioSelecionado.set(null);
-    this.horarios.set([]);
-    this.horariosBuscados.set(false);
-    this.buscandoHorarios.set(true);
+    if (!silencioso) {
+      this.horarioSelecionado.set(null);
+      this.horarios.set([]);
+      this.horariosBuscados.set(false);
+      this.buscandoHorarios.set(true);
+    }
 
-    this.adminService.horariosLivres(barbeiro.id, this.data()).subscribe({
+    this.adminService.horariosLivres(barbeiro.id, dataConsultada).subscribe({
       next: (lista) => {
+        if (barbeiro.id !== this.barbeiroSelecionado()?.id || dataConsultada !== this.data()) {
+          return;
+        }
         this.horarios.set(lista);
         this.horariosBuscados.set(true);
         this.buscandoHorarios.set(false);
+
+        const escolhido = this.horarioSelecionado();
+        if (silencioso && escolhido && !lista.includes(escolhido)) {
+          this.horarioSelecionado.set(null);
+          this.erro.set(`O horário das ${this.formatarHora(escolhido)} não está mais disponível. Escolha outro.`);
+        }
       },
       error: (e) => {
-        this.erro.set(mensagemErro(e));
         this.buscandoHorarios.set(false);
+        if (!silencioso) {
+          this.erro.set(mensagemErro(e));
+        }
       },
     });
   }

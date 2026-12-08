@@ -1,0 +1,97 @@
+@if (linhas().length === 0) {
+  <p class="aviso">Carregando grade de horários...</p>
+} @else {
+  @if (barbeiros().length > 1) {
+    <p class="dica">Deslize para o lado para ver todos os barbeiros →</p>
+  }
+
+  @if (movendo(); as m) {
+    <div class="movendo">
+      <span>
+        Movendo <strong>{{ m.nomeCliente }}</strong> ({{ m.nomeBarbeiro }}): escolha um horário vago na coluna dele.
+      </span>
+      <button type="button" class="botao-link" (click)="cancelarMovimento()">Cancelar movimento</button>
+    </div>
+  }
+
+  <div class="grade-rolagem">
+    <table class="grade" [style.--colunas]="barbeiros().length">
+      <thead>
+        <tr>
+          <th class="coluna-hora">Hora</th>
+          @for (b of barbeiros(); track b.id) {
+            <th>{{ b.nome }}</th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (linha of linhas(); track linha.chave) {
+          @if (linha.intervalo) {
+            <tr class="intervalo">
+              <td [attr.colspan]="barbeiros().length + 1">Intervalo · {{ linha.inicio }} às {{ linha.fim }}</td>
+            </tr>
+          } @else {
+            <tr
+              [class.passado]="estadoDoHorario(linha.horario) === 'passado'"
+              [class.agora]="estadoDoHorario(linha.horario) === 'agora'"
+            >
+              <th scope="row" class="coluna-hora">{{ formatarHora(linha.horario) }}</th>
+              @for (b of barbeiros(); track b.id) {
+                <td
+                  [class.pode-receber]="podeReceber(b.id, linha.horario)"
+                  [class.alvo]="alvo() === chave(b.id, linha.horario)"
+                  (dragover)="aoPassarSobre($event, b.id, linha.horario)"
+                  (dragleave)="aoSairDoAlvo(b.id, linha.horario)"
+                  (drop)="aoSoltar($event, b.id, linha.horario)"
+                >
+                  @if (celula(b.id, linha.horario); as a) {
+                    <div
+                      class="cartao-agendamento"
+                      [class.balcao]="a.origem === 'BALCAO'"
+                      [class.arrastando]="arrastando()?.id === a.id"
+                      draggable="true"
+                      (dragstart)="aoIniciarArraste($event, a)"
+                      (dragend)="aoFinalizarArraste()"
+                    >
+                      <div class="cartao-topo">
+                        <strong>{{ a.nomeCliente }}</strong>
+                        <span class="selo-origem" [class.balcao]="a.origem === 'BALCAO'">
+                          {{ a.origem === 'BALCAO' ? 'Balcão' : 'Site' }}
+                        </span>
+                      </div>
+                      <span class="cartao-telefone">{{ formatarTelefone(a.telefoneCliente) }}</span>
+                      <div class="cartao-acoes">
+                        <button
+                          type="button"
+                          class="botao-mover"
+                          [class.ativo]="movendo()?.id === a.id"
+                          (click)="alternarMovimento(a)"
+                        >
+                          {{ movendo()?.id === a.id ? 'Movendo...' : 'Mover' }}
+                        </button>
+                        <button type="button" class="botao-cancelar pequeno" (click)="cancelamentoSolicitado.emit(a)">
+                          Cancelar
+                        </button>
+                      </div>
+                    </div>
+                  } @else if (movendo() && podeReceber(b.id, linha.horario)) {
+                    <button type="button" class="botao-aqui" (click)="moverPara(b.id, linha.horario)">
+                      mover para cá
+                    </button>
+                  } @else {
+                    <span class="vago">vago</span>
+                  }
+                </td>
+              }
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <p class="legenda">
+    Arraste um cartão para um horário vago do mesmo barbeiro, ou use <strong>Mover</strong> ·
+    Linha destacada: horário atual · Borda dourada: atendimento de balcão
+  </p>
+}

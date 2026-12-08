@@ -54,6 +54,7 @@ body {
 
 .conteudo {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   max-width: 560px;
   margin: 0 auto;
@@ -224,4 +225,32 @@ body {
 
 .erro-campo {
   color: var(--cor-erro);
+}
+
+.selo-origem {
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--cor-borda);
+  border-radius: 999px;
+  color: var(--cor-texto-suave);
+  font-size: 0.75rem;
+
+  &.balcao {
+    border-color: var(--cor-destaque);
+    color: var(--cor-destaque);
+  }
+}
+
+.botao-cancelar {
+  padding: 0.45rem 0.8rem;
+  background: transparent;
+  color: var(--cor-erro);
+  border: 1px solid var(--cor-erro);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+
+  &:hover {
+    background: rgb(224 100 92 / 12%);
+  }
 }
