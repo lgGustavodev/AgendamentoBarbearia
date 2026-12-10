@@ -96,4 +96,9 @@ public class GlobalExceptionHandler {
         );
         return ResponseEntity.status(status).body(corpo);
     }
+
+    @ExceptionHandler(CredenciaisInvalidasException.class)
+    public ResponseEntity<ErroResponseDTO> tratarCredenciaisInvalidas(CredenciaisInvalidasException ex) {
+        return montarResposta(HttpStatus.UNAUTHORIZED, ex.getMessage());
+    }
 }
