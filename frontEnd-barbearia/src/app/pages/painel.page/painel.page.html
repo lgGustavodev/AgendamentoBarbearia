@@ -2,6 +2,7 @@
   <h1>{{ barbearia.nome }}</h1>
   <p>Painel do atendente</p>
   <a class="link-voltar" routerLink="/">← Ver tela do cliente</a>
+  <button type="button" class="link-sair" (click)="sair()">Sair</button>
 </header>
 
 <main class="conteudo painel" [class.largo]="modo() === 'horarios'">

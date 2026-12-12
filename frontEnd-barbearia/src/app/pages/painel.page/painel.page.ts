@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { interval } from 'rxjs';
 import { BARBEARIA } from '../../config/barbearia.config';
 import { Agendamento } from '../../models/agendamento.model';
@@ -24,6 +24,7 @@ import { paraMinutos } from '../../utils/hora';
 import { mensagemErro } from '../../utils/mensagem-erro';
 import { formatarTelefone } from '../../utils/telefone';
 import { AgendaGrade, RemarcacaoSolicitada } from '../../components/agenda-grade/agenda-grade';
+import { AuthService } from '../../services/auth.service';
 
 const INTERVALO_SEGUNDOS = 15;
 
@@ -47,6 +48,8 @@ export class PainelPage implements OnInit {
   private readonly adminService = inject(AdminAgendamentoService);
   private readonly fb = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
 
   @ViewChild('dialogoCancelamento')private dialogo?: ElementRef<HTMLDialogElement>;
 
@@ -122,6 +125,11 @@ export class PainelPage implements OnInit {
       this.atualizarSilenciosamente();
     }
   }
+
+  sair(): void {
+  this.auth.sair();
+  this.router.navigate(['/login']);
+}
 
   selecionarBarbeiro(barbeiro: Barbeiro): void {
     this.limparMensagens();

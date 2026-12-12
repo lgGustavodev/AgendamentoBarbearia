@@ -364,3 +364,18 @@
     font-size: 1.4rem;
   }
 }
+
+.link-sair {
+  margin-left: 1rem;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--cor-texto-suave);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--cor-erro);
+  }
+}
