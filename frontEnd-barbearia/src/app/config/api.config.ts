@@ -1,1 +1,3 @@
-export const API_URL = 'https://agendamentobarbearia-production-8001a191.up.railway.app';
+import { environment } from '../../environments/environment';
+
+export const API_URL = environment.apiUrl;

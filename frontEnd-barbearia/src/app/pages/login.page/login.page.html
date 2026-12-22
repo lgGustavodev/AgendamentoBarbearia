@@ -1,15 +1,28 @@
 <header class="topo">
   <h1>{{ barbearia.nome }}</h1>
-  <p>Acesso do atendente</p>
+  <p>{{ modo() === 'cadastro' ? 'Cadastro do administrador' : 'Acesso do atendente' }}</p>
 </header>
 
 <main class="conteudo">
   <section class="cartao">
+    @if (sucesso(); as mensagem) {
+      <div class="sucesso" role="status">{{ mensagem }}</div>
+    }
+
     @if (erro(); as mensagem) {
       <div class="alerta" role="alert">{{ mensagem }}</div>
     }
 
-    <form [formGroup]="form" (ngSubmit)="entrar()">
+    @if (configurado() === false && modo() === 'login') {
+      <div class="aviso-cadastro" role="status">
+        <p>Ainda não há administrador cadastrado. Cadastre o primeiro para acessar o painel.</p>
+        <button type="button" class="botao-secundario" (click)="abrirCadastro()">
+          Cadastrar administrador
+        </button>
+      </div>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="enviar()">
       <label class="campo">
         <span>Usuário</span>
         <input type="text" formControlName="usuario" autocomplete="username" maxlength="100" />
@@ -20,15 +33,30 @@
 
       <label class="campo">
         <span>Senha</span>
-        <input type="password" formControlName="senha" autocomplete="current-password" maxlength="200" />
+        <input
+          type="password"
+          formControlName="senha"
+          [attr.autocomplete]="modo() === 'cadastro' ? 'new-password' : 'current-password'"
+          maxlength="200"
+        />
         @if (form.controls.senha.touched && form.controls.senha.invalid) {
-          <small class="erro-campo">Informe a senha.</small>
+          <small class="erro-campo">
+            {{ modo() === 'cadastro' ? 'A senha deve ter pelo menos 8 caracteres.' : 'Informe a senha.' }}
+          </small>
         }
       </label>
 
       <button type="submit" class="botao" [disabled]="enviando()">
-        {{ enviando() ? 'Entrando...' : 'Entrar' }}
+        @if (modo() === 'cadastro') {
+          {{ enviando() ? 'Cadastrando...' : 'Cadastrar' }}
+        } @else {
+          {{ enviando() ? 'Entrando...' : 'Entrar' }}
+        }
       </button>
     </form>
+
+    @if (modo() === 'cadastro') {
+      <button type="button" class="link-voltar" (click)="voltarParaLogin()">← Voltar para o login</button>
+    }
   </section>
 </main>

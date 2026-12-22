@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 import { API_URL } from '../config/api.config';
-import { LoginRequest, LoginResponse } from '../models/login.model';
+import { LoginRequest, LoginResponse, StatusAuth } from '../models/login.model';
 
 const CHAVE_SESSAO = 'barbearia.sessao';
 
@@ -13,6 +13,15 @@ interface Sessao {
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
+
+  cadastrarPrimeiro(dados: LoginRequest): Observable<void> {
+    return this.http.post<void>(`${API_URL}/auth/cadastrar`, dados);
+  }
+
+  status(): Observable<StatusAuth> {
+    return this.http.get<StatusAuth>(`${API_URL}/auth/status`);
+  }
+
   private readonly http = inject(HttpClient);
   private sessao: Sessao | null = this.lerSessaoGuardada();
 
@@ -26,6 +35,8 @@ export class AuthService {
     this.sessao = null;
     sessionStorage.removeItem(CHAVE_SESSAO);
   }
+
+
 
   estaAutenticado(): boolean {
     if (!this.sessao) {

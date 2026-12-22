@@ -24,6 +24,8 @@ public class SecurityConfig {
                 .sessionManagement(sessao -> sessao.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(regras -> regras
                         .requestMatchers(HttpMethod.POST, "/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/auth/status").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/auth/cadastrar").permitAll()
                         .requestMatchers(HttpMethod.GET, "/barbeiros", "/barbeiros/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/agendamentos").permitAll()
                         .requestMatchers("/error").permitAll()

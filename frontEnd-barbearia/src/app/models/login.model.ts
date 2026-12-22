@@ -7,3 +7,7 @@ export interface LoginResponse {
   token: string;
   expiraEm: string;
 }
+
+export interface StatusAuth {
+  configurado: boolean;
+}

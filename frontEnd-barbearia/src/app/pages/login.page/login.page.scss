@@ -1,3 +1,54 @@
-.alerta {
+.alerta,
+.sucesso,
+.aviso-cadastro {
   margin-bottom: 1rem;
+}
+
+.sucesso {
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--cor-sucesso);
+  border-radius: var(--raio);
+  background: rgb(108 191 132 / 10%);
+  color: var(--cor-sucesso);
+}
+
+.aviso-cadastro {
+  padding: 0.9rem 1rem;
+  background: var(--cor-superficie-2);
+  border-left: 3px solid var(--cor-destaque);
+  border-radius: 6px;
+
+  p {
+    margin: 0 0 0.75rem;
+  }
+}
+
+.botao-secundario {
+  width: 100%;
+  padding: 0.8rem;
+  background: transparent;
+  color: var(--cor-texto);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  font: inherit;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--cor-destaque);
+  }
+}
+
+.link-voltar {
+  margin-top: 1rem;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--cor-texto-suave);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--cor-destaque);
+  }
 }

@@ -101,4 +101,9 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErroResponseDTO> tratarCredenciaisInvalidas(CredenciaisInvalidasException ex) {
         return montarResposta(HttpStatus.UNAUTHORIZED, ex.getMessage());
     }
+
+    @ExceptionHandler(AdministradorJaCadastradoException.class)
+    public ResponseEntity<ErroResponseDTO> tratarAdminJaCadastrado(AdministradorJaCadastradoException ex) {
+        return montarResposta(HttpStatus.CONFLICT, ex.getMessage());
+    }
 }
