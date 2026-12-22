@@ -87,7 +87,7 @@ O objetivo das próximas versões é evoluir a estrutura do projeto sem comprome
 - Angular Router
 - Reactive Forms
 - HTML5
-- CSS3
+- SCSS
 
 ### Banco de dados
 
